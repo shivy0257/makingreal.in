@@ -2708,6 +2708,38 @@
   var buddyCalm = window.matchMedia ? window.matchMedia("(prefers-reduced-motion: reduce)") : null;
   var buddySilent = false;
 
+  /* the happy clip opens with her speaking her own name before the meow;
+     keep the meow, drop that spoken bit (volume automation, clip untouched) */
+  var BUDDY_MUTED_SPANS = { happy: [[1.18, 2.14]] };
+  var buddyGateRaf = 0;
+
+  function buddyGate() {
+    buddyGateRaf = 0;
+    if (!buddyEl) return;
+    var busy = false;
+    var vids = buddyEl.getElementsByTagName("video");
+    for (var i = 0; i < vids.length; i += 1) {
+      var video = vids[i];
+      if (video.paused) continue;
+      busy = true;
+      var spans = BUDDY_MUTED_SPANS[video.getAttribute("data-pose")];
+      if (!spans) continue;
+      var t = video.currentTime;
+      var quiet = false;
+      for (var s = 0; s < spans.length; s += 1) {
+        if (t >= spans[s][0] && t <= spans[s][1]) { quiet = true; break; }
+      }
+      video.volume = quiet ? 0 : 0.9;
+    }
+    if (busy) buddyGateRaf = window.requestAnimationFrame(buddyGate);
+  }
+
+  function buddyGateStart() {
+    if (!buddyGateRaf && window.requestAnimationFrame) {
+      buddyGateRaf = window.requestAnimationFrame(buddyGate);
+    }
+  }
+
   function buddyVideo() {
     if (!buddyEl) return;
     var pose = buddyEl.getAttribute("data-pose") || "idle";
@@ -2761,6 +2793,7 @@
       }
     }
     if (buddyOnScreen) voiceMusic(speak ? Math.max(0.05, musicVolume * 0.45) : musicVolume);
+    buddyGateStart();
   }
 
   if (buddyEl) {
@@ -2885,7 +2918,7 @@
     chatInput.addEventListener("input", function () {
       if (chatBusy) return;
       if (buddyTimer) { clearTimeout(buddyTimer); buddyTimer = 0; }
-      buddySetMood(chatInput.value.trim() ? "happy" : "idle", 0, true);
+      buddySetMood(chatInput.value.trim() ? "thinking" : "idle", 0, true);
     });
   }
 
