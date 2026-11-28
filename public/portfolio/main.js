@@ -2676,12 +2676,12 @@
   };
 
   var BUDDY_POSE = {
-    idle: "grumpy",
-    thinking: "grumpy",
+    idle: "idle",
+    thinking: "think",
     happy: "happy",
     groom: "groom",
-    angry: "grumpy",
-    sad: "grumpy"
+    angry: "angry",
+    sad: "sad"
   };
 
   var BUDDY_LOOK = {
@@ -2701,16 +2701,145 @@
     buddyEl.style.setProperty("--look-y", (base[1] + buddyGaze.y).toFixed(2) + "px");
   }
 
-  function buddySetMood(mood, hold) {
+  /* one looping clip per pose: loaded on first use, played only while the
+     buddy is on screen. The clip's own audio is her voice: it only unmutes
+     for real reactions (never for the idle loop or the typing preview). */
+  var buddyOnScreen = false;
+  var buddyCalm = window.matchMedia ? window.matchMedia("(prefers-reduced-motion: reduce)") : null;
+  var buddySilent = false;
+
+  function buddyVideo() {
+    if (!buddyEl) return;
+    var pose = buddyEl.getAttribute("data-pose") || "idle";
+    var mood = buddyEl.getAttribute("data-mood") || "idle";
+    var calm = Boolean(buddyCalm && buddyCalm.matches);
+    var speak = !calm && !buddySilent && mood !== "idle" && voiceOn && buddyOnScreen;
+    var vids = buddyEl.getElementsByTagName("video");
+    for (var i = 0; i < vids.length; i += 1) {
+      var video = vids[i];
+      if (video.getAttribute("data-pose") !== pose) {
+        if (!video.paused) {
+          try { video.pause(); } catch (err) {}
+        }
+        if (!video.muted) video.muted = true;
+        continue;
+      }
+      if (!buddyOnScreen) {
+        if (!video.paused) {
+          try { video.pause(); } catch (err) {}
+        }
+        if (!video.muted) video.muted = true;
+        continue;
+      }
+      if (!video.getAttribute("src")) {
+        var src = video.getAttribute("data-src");
+        if (!src) continue;
+        video.setAttribute("src", src);
+      }
+      if (calm) {
+        if (video.readyState < 1) {
+          video.addEventListener("loadedmetadata", function () {
+            try { this.currentTime = 1.4; this.pause(); } catch (err) {}
+          }, { once: true });
+        } else {
+          try { video.currentTime = 1.4; video.pause(); } catch (err) {}
+        }
+        continue;
+      }
+      video.muted = !speak;
+      video.volume = 0.9;
+      if (video.paused) {
+        var playing = video.play();
+        if (playing && playing.catch) {
+          playing.catch(function () {
+            // Autoplay with sound refused: keep the vision, drop the audio.
+            video.muted = true;
+            var retry = video.play();
+            if (retry && retry.catch) retry.catch(function () {});
+          });
+        }
+      }
+    }
+    if (buddyOnScreen) voiceMusic(speak ? Math.max(0.05, musicVolume * 0.45) : musicVolume);
+  }
+
+  if (buddyEl) {
+    if ("IntersectionObserver" in window) {
+      new IntersectionObserver(function (entries) {
+        var entry = entries[0];
+        buddyOnScreen = Boolean(entry && entry.isIntersecting);
+        buddyVideo();
+      }, { threshold: 0.25 }).observe(buddyEl);
+    } else {
+      buddyOnScreen = true;
+    }
+  }
+
+  function buddySetMood(mood, hold, silent) {
     if (!buddyEl) return;
     if (buddyTimer) { clearTimeout(buddyTimer); buddyTimer = 0; }
+    buddySilent = Boolean(silent);
     buddyEl.setAttribute("data-mood", mood);
-    buddyEl.setAttribute("data-pose", BUDDY_POSE[mood] || "grumpy");
+    buddyEl.setAttribute("data-pose", BUDDY_POSE[mood] || "idle");
+    buddyVideo();
     if (buddyCaption) buddyCaption.textContent = BUDDY_LINES[mood] || BUDDY_LINES.idle;
     buddyPaintLook();
     if (hold) {
       buddyTimer = setTimeout(function () { buddySetMood("idle"); }, hold);
     }
+  }
+
+  /* süße voice - each clip carries her own audio; the toggle gates it */
+
+  var VOICE_KEY = "portfolio-cat-sound";
+  var voiceBtn = $("[data-cat-sound]");
+  var voiceOn = true;
+  var voiceMusicRaf = 0;
+
+  function voiceStored() {
+    try { return localStorage.getItem(VOICE_KEY); } catch (err) { return null; }
+  }
+
+  function voiceStore(on) {
+    try { localStorage.setItem(VOICE_KEY, on ? "1" : "0"); } catch (err) {}
+  }
+
+  function voiceRender() {
+    if (!voiceBtn) return;
+    voiceBtn.setAttribute("aria-pressed", voiceOn ? "true" : "false");
+    voiceBtn.setAttribute("aria-label", voiceOn ? "Mute Süße voice" : "Enable Süße voice");
+    voiceBtn.setAttribute("title", voiceOn ? "Süße voice: on" : "Süße voice: off");
+  }
+
+  /* duck the ambient track while she is actually speaking */
+  function voiceMusic(target) {
+    if (!musicAudio || musicAudio.paused) return;
+    if (voiceMusicRaf) { cancelAnimationFrame(voiceMusicRaf); voiceMusicRaf = 0; }
+    var from = musicAudio.volume;
+    if (Math.abs(from - target) < 0.01) return;
+    var t0 = performance.now();
+    function step(now) {
+      var k = Math.min(1, (now - t0) / 260);
+      musicAudio.volume = from + (target - from) * k;
+      if (k < 1) voiceMusicRaf = requestAnimationFrame(step);
+      else voiceMusicRaf = 0;
+    }
+    voiceMusicRaf = requestAnimationFrame(step);
+  }
+
+  if (voiceBtn) {
+    voiceOn = voiceStored() !== "0";
+    voiceRender();
+    voiceBtn.addEventListener("pointerdown", function (event) {
+      event.stopPropagation();
+    });
+    voiceBtn.addEventListener("click", function (event) {
+      event.stopPropagation();
+      voiceOn = !voiceOn;
+      voiceStore(voiceOn);
+      voiceRender();
+      buddyVideo();
+    });
   }
 
   function buddyIsRude(text) {
@@ -2719,7 +2848,7 @@
 
   function buddyReactTo(text) {
     if (buddyIsRude(text)) {
-      buddySetMood(Math.random() < 0.55 ? "groom" : "angry", 2400);
+      buddySetMood("groom", 2400);
     } else {
       buddySetMood("thinking");
     }
@@ -2756,7 +2885,7 @@
     chatInput.addEventListener("input", function () {
       if (chatBusy) return;
       if (buddyTimer) { clearTimeout(buddyTimer); buddyTimer = 0; }
-      buddySetMood(chatInput.value.trim() ? "happy" : "idle");
+      buddySetMood(chatInput.value.trim() ? "happy" : "idle", 0, true);
     });
   }
 
@@ -2791,7 +2920,7 @@
         chatHistory.pop();
         bubble.innerHTML = chatRich(chatWithEmail(CHAT_ERRORS[code] || CHAT_ERRORS.network));
         chatSetStatus(code === "not_configured" ? "setup" : "off");
-        buddySetMood(code === "not_configured" ? "sad" : "angry", 3200);
+        buddySetMood("sad", 3200);
       } else if (!answer.trim()) {
         bubble.innerHTML = chatRich("I can only help with questions about Shivam - his experience, projects, skills or contact details.");
         chatSetStatus("ready");
@@ -2801,7 +2930,7 @@
         chatHistory.push({ role: "assistant", content: answer });
         if (chatHistory.length > 16) chatHistory = chatHistory.slice(-16);
         chatSetStatus("ready");
-        buddySetMood(rude ? "groom" : "happy", rude ? 2800 : 3600);
+        buddySetMood(rude ? "groom" : "happy", rude ? 2800 : 4000);
       }
       chatScroll();
       if (chatInput && !isPhone()) chatInput.focus({ preventScroll: true });

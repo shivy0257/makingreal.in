@@ -980,13 +980,16 @@
               </header>
 
               <div class="chat__main">
-                <aside class="buddy" data-buddy data-mood="idle" data-pose="grumpy" aria-label="Süße, the Ask Shivam mascot">
+                <aside class="buddy" data-buddy data-mood="idle" data-pose="idle" aria-label="Süße, the Ask Shivam mascot">
                   <span class="buddy__glow" aria-hidden="true"></span>
                   <figure class="buddy__portrait" aria-hidden="true">
                     <div class="buddy__frame">
-                      <img data-pose="grumpy" src="assets/img/shivy-grumpy.jpg" alt="" width="736" height="962" decoding="async" />
-                      <img data-pose="happy" src="assets/img/shivy-happy.jpg" alt="" width="640" height="853" decoding="async" />
-                      <img data-pose="groom" src="assets/img/shivy-groom.jpg" alt="" width="640" height="853" decoding="async" />
+                      <video data-pose="idle" data-src="assets/video/suesse-idle.mp4" muted loop playsinline preload="none" disablepictureinpicture disableremoteplayback></video>
+                      <video data-pose="happy" data-src="assets/video/suesse-happy.mp4" muted loop playsinline preload="none" disablepictureinpicture disableremoteplayback></video>
+                      <video data-pose="groom" data-src="assets/video/suesse-groom.mp4" muted loop playsinline preload="none" disablepictureinpicture disableremoteplayback></video>
+                      <video data-pose="angry" data-src="assets/video/suesse-angry.mp4" muted loop playsinline preload="none" disablepictureinpicture disableremoteplayback></video>
+                      <video data-pose="think" data-src="assets/video/suesse-think.mp4" muted loop playsinline preload="none" disablepictureinpicture disableremoteplayback></video>
+                      <video data-pose="sad" data-src="assets/video/suesse-meow.mp4" muted loop playsinline preload="none" disablepictureinpicture disableremoteplayback></video>
                       <span class="buddy__flash"></span>
                       <span class="buddy__thought"><i></i><i></i><i></i></span>
                       <span class="buddy__heart buddy__heart--a"><svg viewBox="0 0 20 18"><path d="M10 17S1 11.2 1 5.6C1 2.6 3.2 1 5.5 1 7.2 1 8.7 2 10 3.9 11.3 2 12.8 1 14.5 1 16.8 1 19 2.6 19 5.6 19 11.2 10 17 10 17Z"/></svg></span>
@@ -996,7 +999,13 @@
                     </div>
                   </figure>
                   <div class="buddy__plate">
-                    <b>Süße</b>
+                    <span class="buddy__name">
+                      <b>Süße</b>
+                      <button class="buddy__sound" type="button" data-cat-sound aria-pressed="true" aria-label="Mute Süße voice" title="Süße voice: on">
+                        <svg class="buddy__sound-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4Z" fill="currentColor"/><path d="m16 9 5 6m0-6-5 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+                        <svg class="buddy__sound-on" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4Z" fill="currentColor"/><path d="M15.6 8.4c1.1 1 1.8 2.2 1.8 3.6s-.7 2.6-1.8 3.6M18.3 5.8c1.8 1.6 2.9 3.7 2.9 6.2s-1.1 4.6-2.9 6.2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+                      </button>
+                    </span>
                     <span data-buddy-caption>your portfolio buddy</span>
                   </div>
                 </aside>

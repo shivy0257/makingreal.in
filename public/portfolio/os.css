@@ -3060,20 +3060,24 @@ html[data-alpha="reduced"] .phone__dock-inner {
   animation: shivyBreath 5.4s ease-in-out infinite;
 }
 
-.buddy__frame img {
+.buddy__frame video {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: 50% 42%;
+  object-position: 50% 10%;
+  background: #a9d8cb;
   opacity: 0;
   transition: opacity 0.24s ease, transform 0.3s var(--ease);
 }
 
-.buddy[data-pose="grumpy"] .buddy__frame img[data-pose="grumpy"],
-.buddy[data-pose="happy"] .buddy__frame img[data-pose="happy"],
-.buddy[data-pose="groom"] .buddy__frame img[data-pose="groom"] { opacity: 1; }
+.buddy[data-pose="idle"] .buddy__frame video[data-pose="idle"],
+.buddy[data-pose="happy"] .buddy__frame video[data-pose="happy"],
+.buddy[data-pose="groom"] .buddy__frame video[data-pose="groom"],
+.buddy[data-pose="angry"] .buddy__frame video[data-pose="angry"],
+.buddy[data-pose="think"] .buddy__frame video[data-pose="think"],
+.buddy[data-pose="sad"] .buddy__frame video[data-pose="sad"] { opacity: 1; }
 
 .buddy__flash {
   position: absolute;
@@ -3160,9 +3164,9 @@ html[data-alpha="reduced"] .phone__dock-inner {
   transform: translateY(0);
 }
 
-.buddy[data-mood="thinking"] .buddy__portrait img[data-pose="grumpy"] { transform: scale(1.035); }
-.buddy[data-mood="happy"] .buddy__portrait img[data-pose="happy"] { animation: shivyHop 0.55s ease-in-out 2; }
-.buddy[data-mood="angry"] .buddy__portrait img[data-pose="grumpy"] { animation: shivyShake 0.4s ease-in-out 3; }
+.buddy[data-mood="thinking"] .buddy__portrait video[data-pose="think"] { transform: scale(1.035); }
+.buddy[data-mood="happy"] .buddy__portrait video[data-pose="happy"] { animation: shivyHop 0.55s ease-in-out 2; }
+.buddy[data-mood="angry"] .buddy__portrait video[data-pose="angry"] { animation: shivyShake 0.4s ease-in-out 3; }
 
 .buddy[data-mood="happy"] .buddy__glow {
   background: radial-gradient(circle, rgba(255, 199, 140, 0.6), transparent 68%);
@@ -3188,11 +3192,57 @@ html[data-alpha="reduced"] .phone__dock-inner {
   letter-spacing: 0.01em;
 }
 
-.buddy__plate span {
+.buddy__plate [data-buddy-caption] {
   font-size: 11px;
   color: color-mix(in srgb, var(--win-ink) 52%, transparent);
   min-height: 13px;
 }
+
+.buddy__name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.buddy__sound {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--win-ink) 7%, transparent);
+  color: color-mix(in srgb, var(--win-ink) 55%, transparent);
+  cursor: pointer;
+  transition: background 0.18s var(--ease), color 0.18s var(--ease), transform 0.18s var(--ease);
+}
+
+.buddy__sound::before {
+  content: "";
+  position: absolute;
+  inset: -8px;
+  border-radius: 50%;
+}
+
+.buddy__sound:hover {
+  background: color-mix(in srgb, var(--win-ink) 12%, transparent);
+  color: color-mix(in srgb, var(--win-ink) 75%, transparent);
+}
+
+.buddy__sound:active { transform: scale(0.92); }
+
+.buddy__sound:focus-visible {
+  outline: 2px solid var(--tone2, #4fcbb0);
+  outline-offset: 2px;
+}
+
+.buddy__sound svg { width: 12px; height: 12px; display: block; }
+.buddy__sound .buddy__sound-on { display: none; }
+.buddy__sound[aria-pressed="true"] { color: var(--tone, #0b6e63); background: color-mix(in srgb, #4fcbb0 22%, transparent); }
+.buddy__sound[aria-pressed="true"] .buddy__sound-on { display: block; }
+.buddy__sound[aria-pressed="true"] .buddy__sound-off { display: none; }
 
 @keyframes shivyBreath {
   0%, 100% { transform: scale(1); }
@@ -3477,7 +3527,7 @@ html[data-alpha="reduced"] .phone__dock-inner {
   .chat__badge.is-busy i,
   .chat__typing i,
   .buddy__frame,
-  .buddy__portrait img,
+  .buddy__portrait video,
   .buddy__heart,
   .buddy__steam,
   .buddy__thought i,
@@ -3526,6 +3576,13 @@ html[data-alpha="reduced"] .phone__dock-inner {
     align-items: flex-start;
     text-align: left;
   }
+
+  .buddy__sound {
+    width: 24px;
+    height: 24px;
+  }
+
+  .buddy__sound svg { width: 13px; height: 13px; }
 
   .chat__input {
     font-size: 16px;
