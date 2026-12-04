@@ -3079,6 +3079,18 @@ html[data-alpha="reduced"] .phone__dock-inner {
 .buddy[data-pose="think"] .buddy__frame video[data-pose="think"],
 .buddy[data-pose="sad"] .buddy__frame video[data-pose="sad"] { opacity: 1; }
 
+/* opening hello: her recorded speech sits over the loop clips, only while
+   the greeting plays (never on open, only after the first message) */
+.buddy__frame video.buddy__greet {
+  z-index: 3;
+  object-position: 50% 32%;
+  transition: opacity 0.3s ease;
+}
+
+.buddy.is-greeting .buddy__frame video.buddy__greet { opacity: 1; }
+
+.buddy.is-greeting .buddy__frame video[data-pose] { opacity: 0 !important; }
+
 .buddy__flash {
   position: absolute;
   inset: 0;

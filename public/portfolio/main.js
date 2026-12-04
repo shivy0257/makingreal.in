@@ -2720,6 +2720,7 @@
     var vids = buddyEl.getElementsByTagName("video");
     for (var i = 0; i < vids.length; i += 1) {
       var video = vids[i];
+      if (!video.getAttribute("data-pose")) continue;
       if (video.paused) continue;
       busy = true;
       var spans = BUDDY_MUTED_SPANS[video.getAttribute("data-pose")];
@@ -2742,6 +2743,7 @@
 
   function buddyVideo() {
     if (!buddyEl) return;
+    if (buddyGreetBusy) return;
     var pose = buddyEl.getAttribute("data-pose") || "idle";
     var mood = buddyEl.getAttribute("data-mood") || "idle";
     var calm = Boolean(buddyCalm && buddyCalm.matches);
@@ -2801,6 +2803,14 @@
       new IntersectionObserver(function (entries) {
         var entry = entries[0];
         buddyOnScreen = Boolean(entry && entry.isIntersecting);
+        if (buddyGreetBusy && greetVideo) {
+          if (buddyOnScreen) {
+            var gp = greetVideo.play();
+            if (gp && gp.catch) gp.catch(function () {});
+          } else {
+            try { greetVideo.pause(); } catch (err) {}
+          }
+        }
         buddyVideo();
       }, { threshold: 0.25 }).observe(buddyEl);
     } else {
@@ -2871,7 +2881,139 @@
       voiceOn = !voiceOn;
       voiceStore(voiceOn);
       voiceRender();
+      if (greetVideo) greetVideo.muted = !voiceOn;
       buddyVideo();
+    });
+  }
+
+  /* opening hello - her recorded speech, played in full (clip audio, never
+     cut or muted). It never autoplays: the first message anyone sends starts
+     it, her lines then follow the clip's own playback in the chat, and normal
+     mascot behaviour takes over when it ends. */
+  var greetVideo = $(".buddy__greet");
+  var buddyGreetSeen = false;
+  var buddyGreetBusy = false;
+  var greetBubbleEl = null;
+  var greetRaf = 0;
+  var greetFollowUp = "";
+
+  function greetLines() {
+    var lines = (chatCfg.greeting && chatCfg.greeting.lines) || [];
+    return lines.length ? lines : ["Myaa-ow!"];
+  }
+
+  function greetTotal() {
+    var lines = greetLines();
+    var total = 0;
+    for (var i = 0; i < lines.length; i += 1) total += lines[i].length + 1;
+    return total;
+  }
+
+  function greetSlice(n) {
+    var lines = greetLines();
+    var out = "";
+    var left = n;
+    for (var i = 0; i < lines.length && left > 0; i += 1) {
+      var take = Math.min(lines[i].length, left);
+      out += (out ? "\n" : "") + lines[i].slice(0, take);
+      left -= lines[i].length + 1;
+    }
+    return out;
+  }
+
+  function greetPaint() {
+    if (!greetBubbleEl) return;
+    var dur = greetVideo && isFinite(greetVideo.duration) && greetVideo.duration ? greetVideo.duration : 26;
+    var frac = greetVideo ? Math.min(1, (greetVideo.currentTime || 0) / dur) : 1;
+    var text = greetSlice(Math.round(frac * greetTotal()));
+    greetBubbleEl.innerHTML = chatRich(text || greetLines()[0]);
+    chatScroll();
+  }
+
+  function greetTick() {
+    greetRaf = 0;
+    greetPaint();
+    if (buddyGreetBusy && greetVideo && !greetVideo.paused && !greetVideo.ended) {
+      greetRaf = requestAnimationFrame(greetTick);
+    }
+  }
+
+  function buddyGreetEnd() {
+    if (!buddyGreetBusy) return;
+    buddyGreetBusy = false;
+    if (greetRaf) { cancelAnimationFrame(greetRaf); greetRaf = 0; }
+    var full = greetLines().join("\n");
+    if (greetBubbleEl) greetBubbleEl.innerHTML = chatRich(full);
+    if (buddyEl) buddyEl.classList.remove("is-greeting");
+    if (buddyCaption) buddyCaption.textContent = BUDDY_LINES.idle;
+    voiceMusic(musicVolume);
+    chatHistory.push({ role: "assistant", content: full.replace(/\n/g, " ") });
+    if (chatHistory.length > 16) chatHistory = chatHistory.slice(-16);
+    chatBusy = false;
+    if (chatInput) chatInput.disabled = false;
+    if (chatSend) chatSend.disabled = false;
+    chatSetStatus("ready");
+    buddySetMood("idle");
+    chatScroll();
+    var next = greetFollowUp;
+    greetFollowUp = "";
+    if (next) {
+      setTimeout(function () { askShivam(next, true); }, 700);
+    } else if (chatInput && !isPhone()) {
+      chatInput.focus({ preventScroll: true });
+    }
+  }
+
+  function buddyGreetStart(question) {
+    if (!greetVideo || !chatLog || buddyGreetSeen) return false;
+    buddyGreetSeen = true;
+    buddyGreetBusy = true;
+    chatBusy = true;
+    if (chatInput) { chatInput.value = ""; chatInput.disabled = true; }
+    if (chatSend) chatSend.disabled = true;
+    if (chatChips) chatChips.classList.add("is-hidden");
+    chatSetStatus("busy");
+    var statusLabel = $("[data-assistant-status-text]");
+    if (statusLabel) statusLabel.textContent = "Saying hi…";
+    chatLog.innerHTML = "";
+    chatAdd("user", chatRich(question));
+    chatHistory.push({ role: "user", content: question });
+    greetBubbleEl = chatAdd("bot", chatRich(greetLines()[0]));
+    if (buddyEl) buddyEl.classList.add("is-greeting");
+    if (buddyCaption) buddyCaption.textContent = "saying hello…";
+    var vids = buddyEl ? buddyEl.getElementsByTagName("video") : [];
+    for (var i = 0; i < vids.length; i += 1) {
+      if (!vids[i].getAttribute("data-pose")) continue;
+      if (!vids[i].paused) { try { vids[i].pause(); } catch (err) {} }
+      vids[i].muted = true;
+    }
+    if (!greetVideo.getAttribute("src")) {
+      greetVideo.setAttribute("src", (chatCfg.greeting && chatCfg.greeting.video) || "assets/video/suesse-greeting.mp4");
+    }
+    try { greetVideo.currentTime = 0; } catch (err) {}
+    greetVideo.muted = !voiceOn;
+    greetVideo.volume = 1;
+    voiceMusic(Math.max(0.05, musicVolume * 0.45));
+    greetFollowUp = /^(hi+|hey+|hello+|hlo+|yo|hola|namaste|namaskar|salaam|salam|sup|good\s*(morning|afternoon|evening))\b[\s!.?…]*$/i.test(question) ? "" : question;
+    var playing = greetVideo.play();
+    if (playing && playing.catch) {
+      playing.catch(function () {
+        greetVideo.muted = true;
+        var retry = greetVideo.play();
+        if (retry && retry.catch) retry.catch(function () { buddyGreetEnd(); });
+      });
+    }
+    greetTick();
+    return true;
+  }
+
+  if (greetVideo) {
+    greetVideo.addEventListener("playing", function () {
+      if (buddyGreetBusy && !greetRaf) greetRaf = requestAnimationFrame(greetTick);
+    });
+    greetVideo.addEventListener("ended", buddyGreetEnd);
+    greetVideo.addEventListener("error", function () {
+      if (buddyGreetBusy) buddyGreetEnd();
     });
   }
 
@@ -2924,10 +3066,11 @@
 
   buddySetMood("idle");
 
-  function askShivam(question) {
+  function askShivam(question, resume) {
     if (!chatLog || chatBusy) return;
     question = String(question || "").trim().slice(0, 600);
     if (!question) return;
+    if (!resume && !buddyGreetSeen && buddyGreetStart(question)) return;
 
     var rude = buddyIsRude(question);
     chatBusy = true;
@@ -2937,8 +3080,10 @@
     chatSetStatus("busy");
     buddyReactTo(question);
 
-    chatAdd("user", chatRich(question));
-    chatHistory.push({ role: "user", content: question });
+    if (!resume) {
+      chatAdd("user", chatRich(question));
+      chatHistory.push({ role: "user", content: question });
+    }
 
     var bubble = chatAdd("bot", '<span class="chat__typing" aria-label="Thinking"><i></i><i></i><i></i></span>');
     var answer = "";

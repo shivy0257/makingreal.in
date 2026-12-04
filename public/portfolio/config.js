@@ -92,6 +92,19 @@ const PORTFOLIO = {
   assistant: {
     endpoint: "/api/assistant",
     intro: "Hi, I'm Süße - Shivam's portfolio buddy. Ask about Shivam's work, projects or trading style.",
+    // Opening hello: her recorded speech. It never plays on open - the first
+    // message you send triggers it, and these lines follow the clip's playback.
+    greeting: {
+      video: "assets/video/suesse-greeting.mp4",
+      lines: [
+        "Myaa-ow! 🐾",
+        "Ohh, hello there! I'm Süße.",
+        "You know, I may look like a little kitty, but there's a curious mind behind these big brown eyes.",
+        "I'm Shivam's little portfolio companion. I can tell you about his work, creative projects, experiments with AI and even his trading journey.",
+        "So, don't be shy... come say hello!",
+        "Meee-ow!"
+      ]
+    },
     chips: [
       "What does Shivam do?",
       "Show his strongest projects",
