@@ -2741,6 +2741,19 @@
     }
   }
 
+  /* start one pose clip with sound; a refused start drops to silent play.
+     Kept out of the loop so each element is captured in its own scope. */
+  function buddyPlay(video) {
+    var playing = video.play();
+    if (playing && playing.catch) {
+      playing.catch(function () {
+        video.muted = true;
+        var retry = video.play();
+        if (retry && retry.catch) retry.catch(function () {});
+      });
+    }
+  }
+
   function buddyVideo() {
     if (!buddyEl) return;
     if (buddyGreetBusy) return;
@@ -2751,6 +2764,8 @@
     var vids = buddyEl.getElementsByTagName("video");
     for (var i = 0; i < vids.length; i += 1) {
       var video = vids[i];
+      /* the greeting clip has its own lifecycle - never mute or pause it here */
+      if (video.classList && video.classList.contains("buddy__greet")) continue;
       if (video.getAttribute("data-pose") !== pose) {
         if (!video.paused) {
           try { video.pause(); } catch (err) {}
@@ -2782,17 +2797,7 @@
       }
       video.muted = !speak;
       video.volume = 0.9;
-      if (video.paused) {
-        var playing = video.play();
-        if (playing && playing.catch) {
-          playing.catch(function () {
-            // Autoplay with sound refused: keep the vision, drop the audio.
-            video.muted = true;
-            var retry = video.play();
-            if (retry && retry.catch) retry.catch(function () {});
-          });
-        }
-      }
+      if (video.paused) buddyPlay(video);
     }
     if (buddyOnScreen) voiceMusic(speak ? Math.max(0.05, musicVolume * 0.45) : musicVolume);
     buddyGateStart();
@@ -2990,21 +2995,41 @@
     if (!greetVideo.getAttribute("src")) {
       greetVideo.setAttribute("src", (chatCfg.greeting && chatCfg.greeting.video) || "assets/video/suesse-greeting.mp4");
     }
-    try { greetVideo.currentTime = 0; } catch (err) {}
+    try { if (greetVideo.currentTime > 0.05) greetVideo.currentTime = 0; } catch (err) {}
     greetVideo.muted = !voiceOn;
     greetVideo.volume = 1;
     voiceMusic(Math.max(0.05, musicVolume * 0.45));
     greetFollowUp = /^(hi+|hey+|hello+|hlo+|yo|hola|namaste|namaskar|salaam|salam|sup|good\s*(morning|afternoon|evening))\b[\s!.?…]*$/i.test(question) ? "" : question;
-    var playing = greetVideo.play();
-    if (playing && playing.catch) {
-      playing.catch(function () {
-        greetVideo.muted = true;
-        var retry = greetVideo.play();
-        if (retry && retry.catch) retry.catch(function () { buddyGreetEnd(); });
-      });
-    }
+    greetStartAudio();
     greetTick();
     return true;
+  }
+
+  /* start the greeting with her voice on. If the start is refused or
+     interrupted (first buffering of a long clip, autoplay policy), retry once
+     with the sound still on; only as a last resort does it play muted, and the
+     next tap anywhere restores the voice. */
+  function greetStartAudio() {
+    if (!greetVideo) return;
+    var playing = greetVideo.play();
+    if (!playing || !playing.catch) return;
+    playing.catch(function (err) {
+      if (err && err.name) console.warn("[süße greeting]", err.name, err.message || "");
+      setTimeout(function () {
+        if (!buddyGreetBusy) return;
+        greetVideo.muted = !voiceOn;
+        greetVideo.volume = 1;
+        var retry = greetVideo.play();
+        if (!retry || !retry.catch) return;
+        retry.catch(function (err2) {
+          if (err2 && err2.name) console.warn("[süße greeting]", err2.name, err2.message || "");
+          if (!buddyGreetBusy) return;
+          greetVideo.muted = true;
+          var silent = greetVideo.play();
+          if (silent && silent.catch) silent.catch(function () { buddyGreetEnd(); });
+        });
+      }, 300);
+    });
   }
 
   if (greetVideo) {
@@ -3015,6 +3040,14 @@
     greetVideo.addEventListener("error", function () {
       if (buddyGreetBusy) buddyGreetEnd();
     });
+    /* if the greeting had to start muted, the first tap anywhere brings her
+       voice in - the clip itself is never cut */
+    document.addEventListener("pointerdown", function () {
+      if (buddyGreetBusy && greetVideo.muted && voiceOn) {
+        greetVideo.muted = false;
+        greetVideo.volume = 1;
+      }
+    }, true);
   }
 
   function buddyIsRude(text) {
